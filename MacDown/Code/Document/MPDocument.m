@@ -490,6 +490,21 @@ static void (^MPGetPreviewLoadingCompletionHandler(MPDocument *doc))()
         [self setupEditor:nil];
         [self redrawDivider];
         [self reloadFromLoadedString];
+
+        // Hide editor pane by default, showing only the preview pane.
+        // Store current ratio so user can restore editor with View menu.
+        CGFloat currentRatio = self.splitView.dividerLocation;
+        if (currentRatio != 0.0 && currentRatio != 1.0)
+        {
+            self.previousSplitRatio = currentRatio;
+        }
+        else if (self.previousSplitRatio < 0.0)
+        {
+            self.previousSplitRatio = 0.5;
+        }
+        // Set divider to hide editor: 0.0 if editor on left, 1.0 if on right
+        CGFloat hideEditorRatio = self.preferences.editorOnRight ? 1.0 : 0.0;
+        [self setSplitViewDividerLocation:hideEditorRatio];
     }];
 }
 

@@ -1,89 +1,125 @@
-# Claude Code Project Context
+# CLAUDE.md
 
-This document provides essential information for Claude Code when working on the MacDown 3000 project.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## Project Overview
 
-**MacDown 3000** is an open source Markdown editor for macOS, released under the MIT License. It's built using Objective-C and Cocoa frameworks.
+**MacDown 3000** is an open source Markdown editor for macOS, released under the MIT License. It's a continuation of the original MacDown project, built using Objective-C and Cocoa frameworks.
 
-### Key Technologies
 - **Language:** Objective-C
-- **Platform:** macOS (10.14+)
-- **Dependencies:** Hoedown (Markdown rendering), Prism (syntax highlighting), PEG Markdown Highlight (editor highlighting)
+- **Platform:** macOS 11.0+ (Big Sur and later)
 - **Build System:** Xcode, CocoaPods (managed via Bundler)
 
-## GitHub CLI (`gh`)
+## Build Commands
 
-The `gh` CLI is automatically installed on Linux via the SessionStart hook (`.claude/scripts/install-gh.sh`). On macOS, it's assumed to be pre-installed via Homebrew.
-
-| Platform | Path |
-|----------|------|
-| Linux | `/tmp/gh/bin/gh` |
-| macOS | `gh` |
-
-### Setup (One-Time)
-
-`gh` automatically uses the `GH_TOKEN` environment variable—no `gh auth login` needed.
-
-**Claude Code Web:**
-1. Go to Settings → Environment Configuration
-2. Add: `GH_TOKEN=ghp_your_token_here`
-
-**Claude Code CLI:**
+### Initial Setup
 ```bash
-export GH_TOKEN=ghp_your_token_here
+./setup.sh
+```
+Or manually:
+```bash
+git submodule update --init --recursive
+bundle install
+bundle exec pod install
+make -C Dependency/peg-markdown-highlight
 ```
 
-**Token requirements:**
-- Generate at: https://github.com/settings/tokens
-- Required scopes: `repo`, `read:org`
+Open `MacDown 3000.xcworkspace` (not the `.xcodeproj`) in Xcode.
 
-### Usage Examples
-
+### Building
 ```bash
-# Issues
-/tmp/gh/bin/gh issue list --repo schuyler/macdown3000
-/tmp/gh/bin/gh issue view 123 --repo schuyler/macdown3000
-/tmp/gh/bin/gh issue comment 123 --repo schuyler/macdown3000 --body "Comment text"
-
-# Pull Requests
-/tmp/gh/bin/gh pr create --repo schuyler/macdown3000 --base main --title "Title" --body "Description"
-/tmp/gh/bin/gh pr list --repo schuyler/macdown3000
-
-# Workflow Runs
-/tmp/gh/bin/gh run list --repo schuyler/macdown3000 --branch my-branch
-/tmp/gh/bin/gh run watch $RUN_ID --repo schuyler/macdown3000
-/tmp/gh/bin/gh run view $RUN_ID --repo schuyler/macdown3000 --log
+xcodebuild -workspace "MacDown 3000.xcworkspace" -scheme MacDown -configuration Debug
 ```
 
-### Repository
-- **URL:** https://github.com/schuyler/macdown3000
-- **Actions:** https://github.com/schuyler/macdown3000/actions
+### Running Tests
+```bash
+xcodebuild test -workspace "MacDown 3000.xcworkspace" -scheme MacDown
+```
+
+Tests only run on macOS. CI uses GitHub Actions with macOS runners.
+
+### Regenerating Golden Test Files
+When markdown rendering behavior changes intentionally:
+```bash
+./scripts/regenerate-golden-files.sh
+```
+This enables `REGENERATE_GOLDEN_FILES` in test files, runs tests to regenerate expected HTML outputs, copies them to `MacDownTests/Fixtures/`, then runs tests again to verify.
+
+## Architecture
+
+### Source Code Structure (`MacDown/Code/`)
+
+| Directory | Purpose |
+|-----------|---------|
+| `Application/` | App delegate (`MPMainController`), toolbar, export panel |
+| `Document/` | Core document model - `MPDocument` (NSDocument subclass), `MPRenderer` (Markdown→HTML), `MPAsset` |
+| `Preferences/` | Preferences system - `MPPreferences` (PAPreferences subclass), preference view controllers |
+| `View/` | Custom views - `MPEditorView`, `MPDocumentSplitView` |
+| `Extension/` | Category extensions for NSString, NSColor, NSTextView, WebView, hoedown patches |
+| `Utility/` | Helpers - `MPMathJaxListener`, `FileURLInlining`, `MPAutosaving` |
+
+### Key Classes
+
+- **MPDocument** (`Document/MPDocument.h`): Main document class. Holds markdown source, manages editor/preview visibility, produces HTML output.
+- **MPRenderer** (`Document/MPRenderer.h`): Converts Markdown to HTML using Hoedown. Supports syntax highlighting (Prism), MathJax, Mermaid, Graphviz. Uses delegate pattern for rendering options.
+- **MPPreferences** (`Preferences/MPPreferences.h`): Centralized preferences using PAPreferences. Exposes all editor, markdown extension, and HTML rendering options as properties.
+- **MPMainController** (`Application/MPMainController.h`): App delegate. Holds shared preferences instance.
+
+### Dependencies
+
+**CocoaPods (in `Podfile`):**
+- `hoedown` - Markdown→HTML rendering
+- `MASPreferences` - Preferences window
+- `PAPreferences` - Preferences storage
+- `handlebars-objc` - HTML templating
+- `LibYAML` - Jekyll front-matter parsing
+
+**Submodules (in `Dependency/`):**
+- `peg-markdown-highlight` - Editor syntax highlighting (requires `make` to build)
+- `prism` - Code block syntax highlighting in preview
 
 ## Testing
 
-- **Platform:** Tests only run on macOS (this is a macOS application)
-- **CI/CD:** GitHub Actions runs tests on macOS runners
-- **Local:** Requires Xcode and macOS
+Tests are in `MacDownTests/`. Key test classes:
+- `MPMarkdownRenderingTests` - Markdown→HTML rendering with golden file comparisons
+- `MPSyntaxHighlightingTests` - Prism code highlighting
+- `MPMathJaxRenderingTests` - LaTeX math rendering
+- `MPDocumentLifecycleTests` - Document open/save/close
+- `MPScrollSyncTests` - Editor↔preview scroll synchronization
 
-### Workflow
-1. Push code to trigger GitHub Actions
-2. Monitor with `gh run watch`
-3. View logs with `gh run view --log`
-4. Iterate until tests pass
+Fixtures are in `MacDownTests/Fixtures/` - `.md` source files with corresponding `.html` expected outputs.
 
-## Development Conventions
+## Coding Style
 
-### Git Commits
-- **DO NOT** add "Co-authored-by:" trailers (`includeCoAuthoredBy: false`)
-- Use "Related to #123" (not "Fixes #123" or "Closes #123")
+- **80-column rule** for all code
+- **Allman brace style** (braces on separate lines)
+- **4 spaces** for indentation (no tabs)
+- Prefer implicit boolean conversion (`if (str.length)` not `if (str.length != 0)`)
+- Multi-line conditions: logical operators at start of line
 
-### Branch Naming
-- Must start with `claude/` and end with session ID
-- Example: `claude/fix-rendering-bug-01Y4ommV4yZoApvin8ddozbw`
+## Git Conventions
+
+- **DO NOT** add "Co-authored-by:" trailers
+- Use "Related to #123" (not "Fixes #123" or "Closes #123") in commit messages
+- Branch names: `claude/<description>-<session-id>`
+- Commit message first line max 72 characters
+
+## GitHub CLI
+
+On macOS, use `gh` directly. On Linux CI, use `/tmp/gh/bin/gh`.
+
+```bash
+# View issue
+gh issue view 123 --repo schuyler/macdown3000
+
+# Create PR
+gh pr create --repo schuyler/macdown3000 --base main --title "Title" --body "Description"
+
+# Monitor CI
+gh run list --repo schuyler/macdown3000 --branch my-branch
+gh run watch $RUN_ID --repo schuyler/macdown3000
+```
 
 ## Network Retry Policy
 
-For git and GitHub API calls:
-- Retry up to 4 times on network failures
-- Exponential backoff: 2s, 4s, 8s, 16s
+For git and GitHub API calls: retry up to 4 times with exponential backoff (2s, 4s, 8s, 16s).
