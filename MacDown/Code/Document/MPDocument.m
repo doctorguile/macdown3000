@@ -505,6 +505,8 @@ static void (^MPGetPreviewLoadingCompletionHandler(MPDocument *doc))()
         // Set divider to hide editor: 0.0 if editor on left, 1.0 if on right
         CGFloat hideEditorRatio = self.preferences.editorOnRight ? 1.0 : 0.0;
         [self setSplitViewDividerLocation:hideEditorRatio];
+        // Disable split view autosave to prevent restoring editor on resize
+        self.splitView.autosaveName = nil;
     }];
 }
 
